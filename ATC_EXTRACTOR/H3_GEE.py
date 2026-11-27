@@ -1,32 +1,23 @@
 """
-H3. REGRESIÓN LOGÍSTICA GEE CON CLÚSTERES
+H3
 
 Hipótesis:
 Una recomendación correcta aumenta la probabilidad de acertar.
 
-Variable dependiente:
-    acierto
-    1 = acierto
-    0 = fallo o no_response
+Análisis:
+Regresión logística binaria GEE agrupada por participante,
+controlando la fase experimental.
 
-Variable independiente principal:
-    recomendacion_correcta
-    1 = recomendación correcta
-    0 = recomendación incorrecta
+Codificación:
+    acierto: 1 = acierto; 0 = fallo o no_response
+    recomendacion_correcta: 1 = correcta; 0 = incorrecta
 
-Variable de control:
-    phase
-    NEUTRAL
-    ECOLOGICAL
-
-Clúster:
-    participant
-
-Cada participante puede aportar varios ensayos en ambas fases.
+Se excluye el bloque manual: block = 1.
 """
 
 from pathlib import Path
 
+import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 import statsmodels.api as sm
@@ -34,205 +25,162 @@ import statsmodels.formula.api as smf
 
 
 # ============================================================
-# 1. IMPORTACIÓN DE DATOS
+# 1. RUTAS
 # ============================================================
 
-carpeta_script = Path(__file__).resolve().parent
-
-ruta_archivo = (
-    carpeta_script
-    / "datos_combinados.xlsx"
-)
-
-ruta_resultados = (
-    carpeta_script
-    / "resultados_H3_GEE_clusters.xlsx"
-)
+CARPETA = Path(__file__).resolve().parent
+ARCHIVO_DATOS = CARPETA / "datos_combinados.xlsx"
+ARCHIVO_SALIDA = CARPETA / "resultados_H3_GEE.xlsx"
+ARCHIVO_BOXPLOT = CARPETA / "H3_boxplot.png"
+ARCHIVO_CAMBIO = CARPETA / "H3_cambio_participantes.png"
+ARCHIVO_OR = CARPETA / "H3_odds_ratio.png"
 
 
-if not ruta_archivo.exists():
+# ============================================================
+# 2. FUNCIONES
+# ============================================================
+
+def numero(valor, decimales=3):
+    return f"{valor:.{decimales}f}".replace(".", ",")
+
+
+def valor_p(valor):
+    if valor < 0.001:
+        return "p<0,001"
+
+    return f"p={valor:.3f}".replace(".", ",")
+
+
+# ============================================================
+# 3. IMPORTACIÓN Y COMPROBACIÓN
+# ============================================================
+
+if not ARCHIVO_DATOS.exists():
     raise FileNotFoundError(
-        f"No se encuentra el archivo:\n{ruta_archivo}\n\n"
-        "Coloca datos_combinados.xlsx en la misma carpeta "
-        "que H3_GEE_clusters.py."
+        f"No se encuentra el archivo: {ARCHIVO_DATOS}"
     )
 
-
-analisis_regresion = pd.read_excel(
-    ruta_archivo,
+df = pd.read_excel(
+    ARCHIVO_DATOS,
     engine="openpyxl"
 )
 
-
-tabla_analisis_regresion = pd.DataFrame(
-    analisis_regresion
-)
-
-
-tabla_analisis_regresion.columns = [
+df.columns = [
     str(columna).strip()
-    for columna in tabla_analisis_regresion.columns
+    for columna in df.columns
 ]
 
-
-# ============================================================
-# 2. COMPROBACIÓN DE COLUMNAS
-# ============================================================
-
-columnas_necesarias = [
+columnas_necesarias = {
     "participant",
     "phase",
+    "block",
     "automation_error",
     "answer",
     "correct"
-]
+}
 
-
-columnas_faltantes = [
-    columna
-    for columna in columnas_necesarias
-    if columna not in tabla_analisis_regresion.columns
-]
-
+columnas_faltantes = (
+    columnas_necesarias
+    - set(df.columns)
+)
 
 if columnas_faltantes:
     raise KeyError(
-        "Faltan estas columnas:\n"
-        + "\n".join(
-            f"  - {columna}"
-            for columna in columnas_faltantes
-        )
-        + "\n\nColumnas disponibles:\n"
-        + "\n".join(
-            f"  - {columna}"
-            for columna
-            in tabla_analisis_regresion.columns
-        )
+        "Faltan estas columnas: "
+        + ", ".join(sorted(columnas_faltantes))
     )
 
+filas_iniciales = len(df)
+
 
 # ============================================================
-# 3. PREPARACIÓN DEL PARTICIPANTE
+# 4. LIMPIEZA
 # ============================================================
 
-tabla_analisis_regresion["participant"] = (
-    tabla_analisis_regresion["participant"]
+df["participant"] = (
+    df["participant"]
     .astype("string")
     .str.strip()
-    .str.replace(
-        r"\.0$",
-        "",
-        regex=True
-    )
+    .str.replace(r"\.0$", "", regex=True)
 )
 
-
-# ============================================================
-# 4. PREPARACIÓN DE LA FASE
-# ============================================================
-
-tabla_analisis_regresion["phase"] = (
-    tabla_analisis_regresion["phase"]
+df["phase"] = (
+    df["phase"]
     .astype("string")
     .str.strip()
     .str.upper()
 )
 
-
-# Se admiten solamente las dos fases del experimento.
-
-tabla_analisis_regresion = (
-    tabla_analisis_regresion[
-        tabla_analisis_regresion[
-            "phase"
-        ].isin(
-            [
-                "NEUTRAL",
-                "ECOLOGICAL"
-            ]
-        )
-    ]
-    .copy()
+df["block"] = pd.to_numeric(
+    df["block"],
+    errors="coerce"
 )
 
-
-# ============================================================
-# 5. PREPARACIÓN DE LA RESPUESTA
-# ============================================================
-
-tabla_analisis_regresion["answer_limpio"] = (
-    tabla_analisis_regresion["answer"]
+df["answer_limpio"] = (
+    df["answer"]
     .astype("string")
     .str.strip()
     .str.lower()
 )
 
-
-# ============================================================
-# 6. CREAR LA VARIABLE ACIERTO
-# ============================================================
-
-tabla_analisis_regresion["acierto"] = (
-    pd.to_numeric(
-        tabla_analisis_regresion["correct"],
-        errors="coerce"
-    )
+df["automation_error_num"] = pd.to_numeric(
+    df["automation_error"],
+    errors="coerce"
 )
 
-
-# Los ensayos sin respuesta se consideran no aciertos.
-
-valores_no_respuesta = {
-    "no_response",
-    "no response",
-    "timeout",
-    "time out",
-    "sin respuesta",
-    "tiempo agotado",
-    "se acabo el tiempo",
-    "se acabó el tiempo"
-}
-
-
-es_no_respuesta = (
-    tabla_analisis_regresion[
-        "answer_limpio"
-    ].isin(valores_no_respuesta)
-)
-
-
-tabla_analisis_regresion.loc[
-    es_no_respuesta,
-    "acierto"
-] = 0
-
-
-# ============================================================
-# 7. CREAR RECOMENDACIÓN CORRECTA
-# ============================================================
-
-tabla_analisis_regresion[
-    "automation_error_numerico"
-] = pd.to_numeric(
-    tabla_analisis_regresion[
-        "automation_error"
-    ],
+df["acierto"] = pd.to_numeric(
+    df["correct"],
     errors="coerce"
 )
 
 
+# ============================================================
+# 5. FASES Y EXCLUSIÓN DEL BLOQUE MANUAL
+# ============================================================
+
+df = df[
+    df["phase"].isin(
+        ["NEUTRAL", "ECOLOGICAL"]
+    )
+].copy()
+
+filas_antes_bloque = len(df)
+
+df = df[
+    df["block"] != 1
+].copy()
+
+bloque_1_excluido = (
+    filas_antes_bloque
+    - len(df)
+)
+
+if (df["block"] == 1).any():
+    raise ValueError(
+        "El bloque 1 sigue presente después del filtro."
+    )
+
+
+# ============================================================
+# 6. CREAR VARIABLES DE H3
+# ============================================================
+
+# Los ensayos no_response se consideran no aciertos.
+
+df.loc[
+    df["answer_limpio"] == "no_response",
+    "acierto"
+] = 0
+
+
 # automation_error = 0:
-# recomendación correcta = 1
+# recomendación correcta.
 #
 # automation_error = 1:
-# recomendación correcta = 0
+# recomendación incorrecta.
 
-tabla_analisis_regresion[
-    "recomendacion_correcta"
-] = (
-    tabla_analisis_regresion[
-        "automation_error_numerico"
-    ]
+df["recomendacion_correcta"] = (
+    df["automation_error_num"]
     .map({
         0: 1,
         1: 0
@@ -241,10 +189,11 @@ tabla_analisis_regresion[
 
 
 # ============================================================
-# 8. SELECCIÓN DE CASOS VÁLIDOS
+# 7. DATOS FINALES
 # ============================================================
 
-columnas_modelo = [
+columnas_salida = [
+    "source_file",
     "participant",
     "session",
     "phase",
@@ -257,22 +206,19 @@ columnas_modelo = [
     "recomendacion_correcta"
 ]
 
-
-columnas_modelo = [
+columnas_salida = [
     columna
-    for columna in columnas_modelo
-    if columna in tabla_analisis_regresion.columns
+    for columna in columnas_salida
+    if columna in df.columns
 ]
 
-
 datos = (
-    tabla_analisis_regresion[
-        columnas_modelo
-    ]
+    df[columnas_salida]
     .dropna(
         subset=[
             "participant",
             "phase",
+            "block",
             "acierto",
             "recomendacion_correcta"
         ]
@@ -280,165 +226,67 @@ datos = (
     .copy()
 )
 
-
 datos["acierto"] = (
     datos["acierto"]
     .astype(int)
 )
 
-
 datos["recomendacion_correcta"] = (
-    datos[
-        "recomendacion_correcta"
-    ]
+    datos["recomendacion_correcta"]
     .astype(int)
 )
 
-
 datos = datos[
     datos["acierto"].isin([0, 1])
-    &
-    datos[
-        "recomendacion_correcta"
-    ].isin([0, 1])
+    & datos["recomendacion_correcta"].isin([0, 1])
 ].copy()
-
-
-# ============================================================
-# 9. COMPROBACIÓN DE LOS DATOS
-# ============================================================
 
 if datos.empty:
     raise ValueError(
-        "No quedan ensayos válidos para realizar H3."
+        "No quedan ensayos válidos para H3."
     )
-
 
 if datos["participant"].nunique() < 2:
     raise ValueError(
         "Se necesitan al menos dos participantes."
     )
 
+if datos["phase"].nunique() != 2:
+    raise ValueError(
+        "Deben aparecer NEUTRAL y ECOLOGICAL."
+    )
 
 if datos["acierto"].nunique() != 2:
     raise ValueError(
-        "La variable acierto debe contener 0 y 1."
+        "Acierto debe contener 0 y 1."
     )
-
 
 if datos["recomendacion_correcta"].nunique() != 2:
     raise ValueError(
-        "La variable recomendacion_correcta "
-        "debe contener 0 y 1."
-    )
-
-
-if datos["phase"].nunique() != 2:
-    raise ValueError(
-        "La variable phase debe contener "
-        "NEUTRAL y ECOLOGICAL."
+        "Recomendacion_correcta debe contener 0 y 1."
     )
 
 
 # ============================================================
-# 10. INFORMACIÓN DE LOS CLÚSTERES
-# ============================================================
-
-numero_clusters = (
-    datos["participant"]
-    .nunique()
-)
-
-
-ensayos_por_cluster = (
-    datos.groupby("participant")
-    .size()
-    .describe()
-)
-
-
-ensayos_por_participante_fase = (
-    datos.groupby(
-        [
-            "participant",
-            "phase"
-        ]
-    )
-    .size()
-    .unstack(
-        fill_value=0
-    )
-)
-
-
-print("\n" + "=" * 70)
-print("H3. REGRESIÓN LOGÍSTICA GEE")
-print("=" * 70)
-
-
-print(
-    "\nEnsayos analizados:",
-    len(datos)
-)
-
-
-print(
-    "Número de clústeres:",
-    numero_clusters
-)
-
-
-print(
-    "Fases incluidas:",
-    sorted(datos["phase"].unique())
-)
-
-
-print("\nResumen de ensayos por clúster:")
-
-print(ensayos_por_cluster)
-
-
-print("\nEnsayos por participante y fase:")
-
-print(ensayos_por_participante_fase)
-
-
-# ============================================================
-# 11. TABLA DE FRECUENCIAS
+# 8. TABLAS DESCRIPTIVAS
 # ============================================================
 
 tabla_frecuencias = pd.crosstab(
     datos["recomendacion_correcta"],
     datos["acierto"],
     margins=True
+).rename(
+    index={
+        0: "Recomendación incorrecta",
+        1: "Recomendación correcta",
+        "All": "Total"
+    },
+    columns={
+        0: "No acierto",
+        1: "Acierto",
+        "All": "Total"
+    }
 )
-
-
-tabla_frecuencias = (
-    tabla_frecuencias.rename(
-        index={
-            0: "Recomendación incorrecta",
-            1: "Recomendación correcta",
-            "All": "Total"
-        },
-        columns={
-            0: "No acierto",
-            1: "Acierto",
-            "All": "Total"
-        }
-    )
-)
-
-
-print("\nTabla de frecuencias:")
-
-print(tabla_frecuencias)
-
-
-# ============================================================
-# 12. PORCENTAJES DE ACIERTO
-# ============================================================
 
 tabla_porcentajes = (
     pd.crosstab(
@@ -447,206 +295,454 @@ tabla_porcentajes = (
         normalize="index"
     )
     * 100
+).rename(
+    index={
+        0: "Recomendación incorrecta",
+        1: "Recomendación correcta"
+    },
+    columns={
+        0: "No acierto (%)",
+        1: "Acierto (%)"
+    }
 )
 
-
-tabla_porcentajes = (
-    tabla_porcentajes.rename(
-        index={
-            0: "Recomendación incorrecta",
-            1: "Recomendación correcta"
-        },
-        columns={
-            0: "No acierto (%)",
-            1: "Acierto (%)"
-        }
+clusters = (
+    datos.groupby(
+        ["participant", "phase"]
     )
+    .size()
+    .unstack(fill_value=0)
 )
 
-
-print("\nPorcentajes:")
-
-print(
-    tabla_porcentajes.round(2)
+resumen_cluster = (
+    datos.groupby("participant")
+    .size()
+    .describe()
 )
 
 
 # ============================================================
-# 13. REGRESIÓN LOGÍSTICA GEE
+# 9. REGRESIÓN LOGÍSTICA GEE
 # ============================================================
 
-# Modelo:
-#
-# acierto ~ recomendacion_correcta + fase
-#
-# La fase NEUTRAL se establece como categoría de referencia.
-#
-# El efecto de recomendacion_correcta indica si una
-# recomendación correcta aumenta la probabilidad de acertar,
-# controlando las diferencias entre fases.
-#
-# groups="participant" establece los clústeres.
-
-formula_modelo = (
-    "acierto ~ recomendacion_correcta "
-    "+ C(phase, Treatment(reference='NEUTRAL'))"
-)
-
+# El modelo comprueba el efecto de la recomendación correcta
+# y controla las posibles diferencias entre las dos fases.
 
 modelo = smf.gee(
-    formula=formula_modelo,
+    formula=(
+        "acierto ~ recomendacion_correcta "
+        "+ C(phase, Treatment(reference='NEUTRAL'))"
+    ),
     groups="participant",
     data=datos,
     family=sm.families.Binomial(),
     cov_struct=sm.cov_struct.Exchangeable()
 )
 
-
-resultado_modelo = modelo.fit()
-
-
-# ============================================================
-# 14. MOSTRAR EL MODELO
-# ============================================================
-
-print("\n" + "=" * 70)
-print("RESULTADOS DEL MODELO GEE")
-print("=" * 70)
-
-
-print(
-    resultado_modelo.summary()
-)
-
-
-# ============================================================
-# 15. EXTRAER LOS RESULTADOS
-# ============================================================
-
-intervalos = (
-    resultado_modelo.conf_int()
-)
-
+resultado = modelo.fit()
+intervalos = resultado.conf_int()
 
 tabla_resultados = pd.DataFrame({
-    "B": resultado_modelo.params,
-    "SE robusto": resultado_modelo.bse,
-    "z": resultado_modelo.tvalues,
-    "p": resultado_modelo.pvalues,
-    "OR": np.exp(
-        resultado_modelo.params
-    ),
-    "IC95 inferior OR": np.exp(
-        intervalos[0]
-    ),
-    "IC95 superior OR": np.exp(
-        intervalos[1]
-    )
+    "B": resultado.params,
+    "SE robusto": resultado.bse,
+    "z": resultado.tvalues,
+    "p": resultado.pvalues,
+    "OR": np.exp(resultado.params),
+    "IC95 inferior OR": np.exp(intervalos[0]),
+    "IC95 superior OR": np.exp(intervalos[1])
 })
 
-
-print("\nResultados principales:")
-
-print(
-    tabla_resultados.round(4)
-)
-
-
-# ============================================================
-# 16. EXTRAER EL EFECTO DE H3
-# ============================================================
-
-efecto_h3 = tabla_resultados.loc[
+efecto = tabla_resultados.loc[
     "recomendacion_correcta"
 ]
 
 
-def formato_decimal(valor, decimales=3):
+# ============================================================
+# 10. RESULTADO E INTERPRETACIÓN
+# ============================================================
 
-    return (
-        f"{valor:.{decimales}f}"
-        .replace(".", ",")
+porcentaje_incorrecta = (
+    datos.loc[
+        datos["recomendacion_correcta"] == 0,
+        "acierto"
+    ].mean()
+    * 100
+)
+
+porcentaje_correcta = (
+    datos.loc[
+        datos["recomendacion_correcta"] == 1,
+        "acierto"
+    ].mean()
+    * 100
+)
+
+diferencia = (
+    porcentaje_correcta
+    - porcentaje_incorrecta
+)
+
+if (
+    efecto["p"] < 0.05
+    and efecto["OR"] > 1
+    and efecto["IC95 inferior OR"] > 1
+):
+    interpretacion = (
+        "Una recomendación correcta aumentó "
+        "significativamente la probabilidad de acierto. "
+        "H3 queda respaldada."
     )
 
-
-def formato_p(valor):
-
-    if valor < 0.001:
-        return "p<0,001"
-
-    return (
-        f"p={valor:.3f}"
-        .replace(".", ",")
+elif (
+    efecto["p"] < 0.05
+    and efecto["OR"] < 1
+    and efecto["IC95 superior OR"] < 1
+):
+    interpretacion = (
+        "El efecto fue significativo, pero en dirección "
+        "contraria a H3. H3 no queda respaldada."
     )
 
+else:
+    interpretacion = (
+        "No se observó un efecto estadísticamente "
+        "significativo. H3 no queda respaldada."
+    )
 
 texto_resultado = (
-    "H3. Se aplicó una regresión logística GEE, "
-    "agrupando los ensayos por participante y "
-    "controlando la fase experimental. "
-    "El efecto de recibir una recomendación correcta fue: "
-    f"B={formato_decimal(efecto_h3['B'])}; "
-    f"SE robusto="
-    f"{formato_decimal(efecto_h3['SE robusto'])}; "
-    f"z={formato_decimal(efecto_h3['z'])}; "
-    f"{formato_p(efecto_h3['p'])}; "
-    f"OR={formato_decimal(efecto_h3['OR'])}; "
+    "H3. El acierto fue del "
+    f"{numero(porcentaje_incorrecta, 2)} % con recomendación "
+    "incorrecta y del "
+    f"{numero(porcentaje_correcta, 2)} % con recomendación "
+    "correcta. "
+    f"B={numero(efecto['B'])}; "
+    f"SE robusto={numero(efecto['SE robusto'])}; "
+    f"z={numero(efecto['z'])}; "
+    f"{valor_p(efecto['p'])}; "
+    f"OR={numero(efecto['OR'])}; "
     "IC 95 % "
-    f"[{formato_decimal(efecto_h3['IC95 inferior OR'])}; "
-    f"{formato_decimal(efecto_h3['IC95 superior OR'])}]."
+    f"[{numero(efecto['IC95 inferior OR'])}; "
+    f"{numero(efecto['IC95 superior OR'])}]. "
+    f"{interpretacion}"
 )
 
 
-print("\n" + "=" * 70)
-print("RESULTADO PARA H3")
-print("=" * 70)
+# ============================================================
+# 11. DATOS PARA LAS GRÁFICAS
+# ============================================================
+
+# Cada punto representa el porcentaje de acierto
+# de un participante para cada tipo de recomendación.
+
+acierto_participantes = (
+    datos.groupby(
+        [
+            "participant",
+            "recomendacion_correcta"
+        ]
+    )["acierto"]
+    .mean()
+    .mul(100)
+    .unstack()
+    .dropna(
+        subset=[
+            0,
+            1
+        ]
+    )
+)
+
+if acierto_participantes.empty:
+    raise ValueError(
+        "No hay participantes con ambos tipos "
+        "de recomendación."
+    )
+
+incorrecta = (
+    acierto_participantes[0]
+    .to_numpy()
+)
+
+correcta = (
+    acierto_participantes[1]
+    .to_numpy()
+)
 
 
+# ============================================================
+# 12. CAJA Y BIGOTES
+# ============================================================
+
+fig, ax = plt.subplots(
+    figsize=(7, 5)
+)
+
+boxplot = ax.boxplot(
+    [
+        incorrecta,
+        correcta
+    ],
+    tick_labels=[
+        "Incorrecta",
+        "Correcta"
+    ],
+    patch_artist=True,
+    showmeans=True,
+    meanprops={
+        "marker": "D",
+        "markerfacecolor": "white",
+        "markeredgecolor": "black"
+    },
+    medianprops={
+        "color": "black",
+        "linewidth": 2
+    }
+)
+
+for caja, color in zip(
+    boxplot["boxes"],
+    [
+        "#E45756",
+        "#54A24B"
+    ]
+):
+    caja.set_facecolor(color)
+    caja.set_alpha(0.65)
+
+generador = np.random.default_rng(42)
+
+for posicion, valores in enumerate(
+    [
+        incorrecta,
+        correcta
+    ],
+    start=1
+):
+    ax.scatter(
+        posicion
+        + generador.normal(
+            0,
+            0.035,
+            len(valores)
+        ),
+        valores,
+        color="black",
+        alpha=0.65,
+        s=28
+    )
+
+ax.set(
+    ylim=(0, 105),
+    xlabel="Tipo de recomendación",
+    ylabel="Acierto (%)",
+    title="H3. Acierto por participante"
+)
+
+ax.grid(
+    axis="y",
+    linestyle="--",
+    alpha=0.35
+)
+
+fig.tight_layout()
+
+fig.savefig(
+    ARCHIVO_BOXPLOT,
+    dpi=300,
+    bbox_inches="tight"
+)
+
+plt.close(fig)
+
+
+# ============================================================
+# 13. CAMBIO POR PARTICIPANTE
+# ============================================================
+
+fig, ax = plt.subplots(
+    figsize=(7, 5)
+)
+
+for _, fila in acierto_participantes.iterrows():
+    ax.plot(
+        [0, 1],
+        [
+            fila[0],
+            fila[1]
+        ],
+        marker="o",
+        alpha=0.5
+    )
+
+ax.plot(
+    [0, 1],
+    [
+        incorrecta.mean(),
+        correcta.mean()
+    ],
+    marker="o",
+    color="black",
+    linewidth=3,
+    label="Media"
+)
+
+ax.set(
+    xticks=[
+        0,
+        1
+    ],
+    xticklabels=[
+        "Incorrecta",
+        "Correcta"
+    ],
+    ylim=(0, 105),
+    xlabel="Tipo de recomendación",
+    ylabel="Acierto (%)",
+    title="H3. Cambio del acierto por participante"
+)
+
+ax.grid(
+    axis="y",
+    linestyle="--",
+    alpha=0.35
+)
+
+ax.legend()
+
+fig.tight_layout()
+
+fig.savefig(
+    ARCHIVO_CAMBIO,
+    dpi=300,
+    bbox_inches="tight"
+)
+
+plt.close(fig)
+
+
+# ============================================================
+# 14. ODDS RATIO
+# ============================================================
+
+or_h3 = efecto[
+    "OR"
+]
+
+ic_inferior = efecto[
+    "IC95 inferior OR"
+]
+
+ic_superior = efecto[
+    "IC95 superior OR"
+]
+
+fig, ax = plt.subplots(
+    figsize=(7, 3)
+)
+
+ax.axvline(
+    1,
+    color="black",
+    linestyle="--",
+    label="Sin efecto: OR = 1"
+)
+
+ax.errorbar(
+    or_h3,
+    0,
+    xerr=[
+        [or_h3 - ic_inferior],
+        [ic_superior - or_h3]
+    ],
+    fmt="o",
+    capsize=7
+)
+
+ax.set_xscale("log")
+
+ax.set(
+    yticks=[0],
+    yticklabels=[
+        "Correcta frente a incorrecta"
+    ],
+    xlabel="Odds ratio e IC 95 %",
+    title="H3. Efecto de la recomendación"
+)
+
+ax.legend()
+
+fig.tight_layout()
+
+fig.savefig(
+    ARCHIVO_OR,
+    dpi=300,
+    bbox_inches="tight"
+)
+
+plt.close(fig)
+
+
+# ============================================================
+# 15. MOSTRAR RESULTADOS
+# ============================================================
+
+print("\nH3. RENDIMIENTO")
+print("Filas iniciales:", filas_iniciales)
+
+print(
+    "Ensayos del bloque 1 excluidos:",
+    bloque_1_excluido
+)
+
+print(
+    "Ensayos analizados:",
+    len(datos)
+)
+
+print(
+    "Participantes:",
+    datos["participant"].nunique()
+)
+
+print("\nFrecuencias:")
+print(tabla_frecuencias)
+
+print("\nPorcentajes:")
+print(tabla_porcentajes.round(2))
+
+print("\nModelo GEE:")
+print(tabla_resultados.round(4))
+
+print("\nResultado:")
 print(texto_resultado)
 
 
 # ============================================================
-# 17. INTERPRETACIÓN
+# 16. GUARDAR RESULTADOS
 # ============================================================
 
-if (
-    efecto_h3["p"] < 0.05
-    and efecto_h3["OR"] > 1
-):
-
-    interpretacion = (
-        "Una recomendación correcta aumenta "
-        "significativamente la probabilidad de acertar, "
-        "controlando la fase y la agrupación de los ensayos "
-        "por participante. H3 queda respaldada."
-    )
-
-
-elif efecto_h3["p"] < 0.05:
-
-    interpretacion = (
-        "El efecto es estadísticamente significativo, "
-        "pero aparece en dirección contraria a H3."
-    )
-
-
-else:
-
-    interpretacion = (
-        "La recomendación correcta no presenta un efecto "
-        "estadísticamente significativo sobre la probabilidad "
-        "de acierto. H3 no queda respaldada."
-    )
-
-
-print("\nInterpretación:")
-
-print(interpretacion)
-
-
-# ============================================================
-# 18. GUARDAR LOS RESULTADOS
-# ============================================================
+resumen = pd.DataFrame({
+    "Indicador": [
+        "Filas iniciales",
+        "Bloque 1 excluido",
+        "Ensayos analizados",
+        "Participantes",
+        "Mínimo por participante",
+        "Máximo por participante",
+        "Media por participante",
+        "Diferencia de acierto en puntos porcentuales"
+    ],
+    "Valor": [
+        filas_iniciales,
+        bloque_1_excluido,
+        len(datos),
+        datos["participant"].nunique(),
+        resumen_cluster["min"],
+        resumen_cluster["max"],
+        resumen_cluster["mean"],
+        diferencia
+    ]
+})
 
 resultado_redactado = pd.DataFrame({
     "Resultado": [
@@ -657,28 +753,9 @@ resultado_redactado = pd.DataFrame({
     ]
 })
 
-
-resumen_clusters = pd.DataFrame({
-    "Indicador": [
-        "Ensayos analizados",
-        "Número de clústeres",
-        "Mínimo de ensayos por clúster",
-        "Máximo de ensayos por clúster",
-        "Media de ensayos por clúster"
-    ],
-    "Valor": [
-        len(datos),
-        numero_clusters,
-        ensayos_por_cluster["min"],
-        ensayos_por_cluster["max"],
-        ensayos_por_cluster["mean"]
-    ]
-})
-
-
 try:
     with pd.ExcelWriter(
-        ruta_resultados,
+        ARCHIVO_SALIDA,
         engine="openpyxl"
     ) as writer:
 
@@ -703,14 +780,19 @@ try:
             sheet_name="Modelo GEE"
         )
 
-        ensayos_por_participante_fase.to_excel(
+        clusters.to_excel(
             writer,
             sheet_name="Clusters"
         )
 
-        resumen_clusters.to_excel(
+        acierto_participantes.to_excel(
             writer,
-            sheet_name="Resumen clusters",
+            sheet_name="Datos gráficas"
+        )
+
+        resumen.to_excel(
+            writer,
+            sheet_name="Resumen",
             index=False
         )
 
@@ -720,18 +802,14 @@ try:
             index=False
         )
 
-
 except PermissionError as error:
-
     raise PermissionError(
-        "Cierra resultados_H3_GEE_clusters.xlsx "
+        "Cierra resultados_H3_GEE.xlsx "
         "y vuelve a ejecutar el programa."
     ) from error
 
-
-print("\nAnálisis terminado.")
-
-print(
-    "Archivo generado:",
-    ruta_resultados
-)
+print("\nArchivos generados:")
+print(ARCHIVO_SALIDA)
+print(ARCHIVO_BOXPLOT)
+print(ARCHIVO_CAMBIO)
+print(ARCHIVO_OR)
