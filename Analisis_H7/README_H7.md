@@ -1,0 +1,117 @@
+# Hipótesis H7 — Análisis estadístico
+
+> **H7:** *La percepción del sujeto sobre la robustez de la automatización se ve empeorada tras los errores.*
+
+Análisis realizado sobre `ATC_EXTRACTOR/datos_combinados.xlsx` (16 participantes, 2 sesiones por participante: **NEUTRAL** y **ECOLÓGICA**).
+
+## 1. Diseño y variables
+
+El diseño incluye un **bloque de errores**: todos los `automation_error = 1` ocurren en el **bloque 4** de cada sesión. Por tanto:
+
+| Bloque | 2 | 3 | **4** | 5 |
+|---|---|---|---|---|
+| Fase respecto al error | PRE | PRE | **ERROR** | POST |
+| Cuestionario SATI | SATI_HIGH | SATI_HIGH | SATI_LOW | SATI_HIGH |
+
+- **SATI** (6 ítems, 1–5), medido por bloque. El ítem **5 = "The automation works robustly (in difficult situations, with invalid inputs…)"** es la medida directa de *robustez percibida*.
+- **Trust**: confianza declarada por *trial* (columna `trust` de TRIALS), promediada por bloque.
+- **Cuestionario final** (`final_trust`, 8 ítems, 1–5). El ítem **5 = "How robust do you think the automation is?"** mide la robustez percibida al final de la sesión.
+- **Willingness** (6 ítems, 1–5): disposición a usar la automatización (complementaria).
+
+Datos completos: los 16 participantes tienen ambas sesiones, sin ítems perdidos en los cuestionarios.
+
+> ⚠️ **Nota de diseño importante:** la exposición a errores **no está igualada** entre sesiones: NEUTRAL tuvo **5** trials con error por participante y ECOLÓGICA **3**. La comparación "neutral vs ecológica" está por tanto **confundida** con el número de errores, y las diferencias entre sesiones no pueden atribuirse limpiamente al encuadre ecológico.
+
+---
+
+## 2. Análisis 1 — Medias del cuestionario final (`final_trust`)
+
+| Ítem | Media global | SD | Neutral | Ecológica |
+|---|---|---|---|---|
+| 1 Confianza | 3.25 | 0.80 | 3.25 | 3.25 |
+| 2 Culpa por fallo (inv.) | 3.06 | 1.05 | 3.31 | 2.81 |
+| **3 Confianza tras fallo** | **1.97** | 0.82 | 2.00 | 1.94 |
+| 4 Capacidad | 4.03 | 0.78 | 4.00 | 4.06 |
+| **5 ROBUSTEZ** | **3.31** | 0.86 | 3.50 | 3.13 |
+| 6 Predecible | 3.41 | 0.98 | 3.56 | 3.25 |
+| 7 Honesta | 3.59 | 0.80 | 3.50 | 3.69 |
+| 8 Cooperativa | 3.50 | 0.98 | 3.31 | 3.69 |
+| **TOTAL** (ítem 2 invertido) | 3.25 | 0.45 | 3.23 | 3.27 |
+
+**Lectura:** la automatización se percibe como capaz (4.03) pero su **robustez queda en torno a la media** (3.31). El dato más llamativo y coherente con H7 es el ítem 3, *"After a failure, how much do you still trust the automation?"*, con media **1.97/5**: tras un fallo, la confianza residual es muy baja. (Tabla: `outputs/A1_medias_cuestionario_final.csv`; figura: `outputs/fig3_medias_cuestionario_final.png`.)
+
+---
+
+## 3. Análisis 2 — ANOVA
+
+### 2a. Neutral vs Ecológica (medidas repetidas; cada sujeto hace ambas → t pareada)
+
+| Variable | Neutral | Ecológica | t(15) | p | d |
+|---|---|---|---|---|---|
+| Final: robustez (ítem 5) | 3.50 | 3.13 | 1.25 | .232 | 0.44 |
+| Final: total | 3.23 | 3.27 | −0.43 | .676 | 0.10 |
+| **SATI robustez POST-error (b5)** | **2.88** | **3.44** | **−3.09** | **.007** | 0.42 |
+| SATI total POST-error (b5) | 3.59 | 3.67 | −0.64 | .531 | 0.09 |
+| Trust POST-error (b5) | 3.03 | 3.18 | −0.72 | .485 | 0.17 |
+
+La diferencia entre sesiones **no** aparece en el cuestionario final, pero **sí en la robustez SATI del bloque posterior al error (b5)**: tras los errores, la robustez percibida se recupera en la sesión ecológica pero **permanece significativamente más baja en la neutral**.
+
+### 2b. ANOVA mixto 2×2: Sesión × Fase (PRE vs POST error) — *test central de H7*
+
+| Variable | Fase (PRE→POST) | Sesión | Interacción |
+|---|---|---|---|
+| **SATI robustez** | F=4.21, p=.058 | F=9.15, p=.009 | **F=4.80, p=.045** |
+| SATI total | F=15.31, p=.001 | F=1.70, p=.212 | **F=18.94, p<.001** |
+| Trust (trial) | F=18.48, p=.002 | F=0.39, p=.549 | **F=7.65, p=.020** |
+
+Medias de robustez: Ecológica 3.50→3.44 (apenas baja); **Neutral 3.44→2.88 (cae)**. La **interacción significativa** indica que el deterioro *persistente* de la robustez tras el error se concentra en la sesión neutral; en la ecológica se recupera.
+
+### 2c. Trayectoria PRE / DURANTE / POST error (RM-ANOVA 1 vía, colapsando sesiones)
+
+| Variable | F(fase) | p | η²g | PRE | ERROR | POST |
+|---|---|---|---|---|---|---|
+| **SATI robustez** | 14.00 | **<.001** | .21 | 3.47 | **2.19** | 3.16 |
+| SATI total | 21.56 | **<.001** | .46 | 4.19 | **2.72** | 3.63 |
+| Trust (trial) | 11.74 | **<.001** | .21 | 3.90 | **3.08** | 3.32 |
+
+Post-hoc (Holm): PRE→ERROR es una caída grande y robusta en las tres medidas (robustez: p<.001, *Hedges g*=1.24). ERROR→POST recupera parcialmente la robustez (p=.014) pero **no del todo**: PRE→POST sigue siendo marginal en robustez (p=.058) y **significativo en SATI total** (p=.003). La confianza por trial **no** recupera tras el error (ERROR→POST p=.21). (Figura: `outputs/fig1_trayectoria_bloques.png`.)
+
+---
+
+## 4. Análisis 3 — Regresión
+
+N = 32 observaciones (16 participantes × 2 sesiones). Errores estándar robustos agrupados por participante (clúster) para respetar las medidas repetidas. `n_errores` no se usa como predictor por ser redundante con la sesión.
+
+- **Modelo 3.1 — `ft_robustez` ~ SATI robustez (pre, b4) + Trust durante error + sesión.** Ningún predictor significativo; R²=0.13. La robustez *percibida al final* no se explica bien por la trayectoria SATI ni por la confianza durante el error.
+- **Modelo 3.2 — `Trust_post` ~ Trust durante error + SATI robustez post + robustez final + sesión.** R²=0.55. Predictores significativos: **Trust durante el error** (b=0.59, p=.019) y **SATI robustez post** (b=0.43, p=.002). La confianza tras el error depende de cómo se vivió el error y de la robustez percibida inmediatamente después; el cuestionario final no aporta.
+- **Modelo 3.4 — caída de robustez (POST−PRE) ~ Trust durante error + sesión.** La sesión **Neutral** muestra una caída significativamente mayor (b=−0.46, p=.043), confirmando el resultado de la interacción 2b.
+- **Modelo mixto (3.3):** la varianza del efecto aleatorio por participante colapsa a ~0 (poca varianza entre-sujetos más allá de los predictores), por lo que el OLS con SE-clúster es adecuado.
+
+---
+
+## 5. Conclusión sobre H7
+
+**H7 se apoya en su versión inmediata y de forma matizada en su versión persistente:**
+
+1. **Efecto inmediato (sólido):** la robustez percibida cae de forma grande y significativa en el bloque de errores (SATI robustez 3.47→2.19, *g*=1.24, p<.001), igual que la confianza por trial y el SATI total. Tras un fallo, la confianza residual declarada es muy baja (ítem final 3 = 1.97/5).
+2. **Efecto persistente (dependiente de la sesión):** tras el bloque de errores la robustez **se recupera en la sesión ecológica pero sigue deprimida en la neutral** (interacción Sesión×Fase p=.045; b5 neutral 2.88 vs ecológica 3.44, p=.007). El SATI total global no recupera el nivel previo en ninguna de las dos (PRE→POST p=.003).
+3. **Cuestionario final:** no capta diferencias entre sesiones; la robustez final queda en la media (3.31).
+
+### Limitaciones
+- **N=16** (potencia limitada; efectos pequeños pueden pasar desapercibidos).
+- **Exposición a errores no igualada** (Neutral 5 vs Ecológica 3): la mayor persistencia del deterioro en Neutral puede deberse al mayor número de errores, no al encuadre. Es el principal factor a controlar antes de interpretar las diferencias entre sesiones.
+- 5 participantes (sesión Neutral) no tienen `trust` en el bloque 5 (la sesión neutral tiene un bloque 6 adicional); las comparaciones de `Trust_post` usan N reducida.
+
+## 6. Archivos generados (`Analisis_H7/`)
+- `h7_build_dataset.py` — construye los datasets.
+- `h7_analysis.py` — ejecuta los tres análisis.
+- `h7_figures.py` — genera las figuras.
+- `outputs/h7_dataset_long_bloques.csv`, `outputs/h7_dataset_wide.csv` — datos.
+- `outputs/A1_medias_cuestionario_final.csv`, `A2a_*.csv`, `A2b_*.csv`, `A2c_*.csv`, `A3_regresiones.txt` — resultados.
+- `outputs/fig1_trayectoria_bloques.png`, `fig2_interaccion_sesion_fase.png`, `fig3_medias_cuestionario_final.png` — figuras.
+
+### Reproducir
+```bash
+cd Analisis_H7
+python h7_build_dataset.py && python h7_analysis.py && python h7_figures.py
+```

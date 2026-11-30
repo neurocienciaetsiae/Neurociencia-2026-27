@@ -1,0 +1,88 @@
+### Modelo 3.1 ft_robustez
+                            OLS Regression Results                            
+==============================================================================
+Dep. Variable:            ft_robustez   R-squared:                       0.128
+Model:                            OLS   Adj. R-squared:                 -0.001
+Method:                 Least Squares   F-statistic:                    0.9320
+Date:                Mon, 30 Nov 2026   Prob (F-statistic):              0.472
+Time:                        11:46:16   Log-Likelihood:                -37.842
+No. Observations:                  32   AIC:                             85.68
+Df Residuals:                      27   BIC:                             93.01
+Df Model:                           4                                         
+Covariance Type:              cluster                                         
+=======================================================================================
+                          coef    std err          z      P>|z|      [0.025      0.975]
+---------------------------------------------------------------------------------------
+Intercept               1.9431      0.818      2.375      0.018       0.340       3.547
+C(phase)[T.NEUTRAL]     0.3137      0.332      0.946      0.344      -0.336       0.964
+SATI_robustez_pre       0.0146      0.159      0.092      0.927      -0.297       0.326
+SATI_robustez_b4        0.1367      0.130      1.049      0.294      -0.119       0.392
+Trust_error             0.2803      0.274      1.025      0.306      -0.256       0.817
+==============================================================================
+Omnibus:                        2.120   Durbin-Watson:                   2.071
+Prob(Omnibus):                  0.346   Jarque-Bera (JB):                1.351
+Skew:                          -0.500   Prob(JB):                        0.509
+Kurtosis:                       3.115   Cond. No.                         30.8
+==============================================================================
+
+Notes:
+[1] Standard Errors are robust to cluster correlation (CRV1)
+
+### Modelo 3.2 Trust_post
+                            OLS Regression Results                            
+==============================================================================
+Dep. Variable:             Trust_post   R-squared:                       0.551
+Model:                            OLS   Adj. R-squared:                  0.470
+Method:                 Least Squares   F-statistic:                     3.727
+Date:                Mon, 30 Nov 2026   Prob (F-statistic):             0.0268
+Time:                        11:46:16   Log-Likelihood:                -24.663
+No. Observations:                  27   AIC:                             59.33
+Df Residuals:                      22   BIC:                             65.80
+Df Model:                           4                                         
+Covariance Type:              cluster                                         
+=======================================================================================
+                          coef    std err          z      P>|z|      [0.025      0.975]
+---------------------------------------------------------------------------------------
+Intercept               0.3540      0.948      0.373      0.709      -1.504       2.212
+C(phase)[T.NEUTRAL]    -0.1236      0.266     -0.465      0.642      -0.645       0.398
+Trust_error             0.5867      0.250      2.344      0.019       0.096       1.077
+SATI_robustez_post      0.4293      0.140      3.071      0.002       0.155       0.703
+ft_robustez            -0.0511      0.196     -0.261      0.794      -0.435       0.333
+==============================================================================
+Omnibus:                        1.959   Durbin-Watson:                   2.485
+Prob(Omnibus):                  0.376   Jarque-Bera (JB):                1.304
+Skew:                          -0.276   Prob(JB):                        0.521
+Kurtosis:                       2.075   Cond. No.                         34.3
+==============================================================================
+
+Notes:
+[1] Standard Errors are robust to cluster correlation (CRV1)
+
+### Modelo 3.4 delta_robustez
+                                 OLS Regression Results                                
+=======================================================================================
+Dep. Variable:     SATI_robustez_delta_postpre   R-squared:                       0.111
+Model:                                     OLS   Adj. R-squared:                  0.049
+Method:                          Least Squares   F-statistic:                     2.113
+Date:                         Mon, 30 Nov 2026   Prob (F-statistic):              0.155
+Time:                                 11:46:16   Log-Likelihood:                -35.500
+No. Observations:                           32   AIC:                             77.00
+Df Residuals:                               29   BIC:                             81.40
+Df Model:                                    2                                         
+Covariance Type:                       cluster                                         
+=======================================================================================
+                          coef    std err          z      P>|z|      [0.025      0.975]
+---------------------------------------------------------------------------------------
+Intercept               0.2528      0.724      0.349      0.727      -1.166       1.672
+C(phase)[T.NEUTRAL]    -0.4627      0.229     -2.021      0.043      -0.911      -0.014
+Trust_error            -0.1085      0.201     -0.540      0.590      -0.503       0.286
+==============================================================================
+Omnibus:                        1.488   Durbin-Watson:                   2.018
+Prob(Omnibus):                  0.475   Jarque-Bera (JB):                0.546
+Skew:                           0.212   Prob(JB):                        0.761
+Kurtosis:                       3.479   Cond. No.                         17.1
+==============================================================================
+
+Notes:
+[1] Standard Errors are robust to cluster correlation (CRV1)
+
