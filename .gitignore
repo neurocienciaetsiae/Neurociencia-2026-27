@@ -24,3 +24,9 @@ env/
 .mypy_cache/
 .ruff_cache/
 .ipynb_checkpoints/
+
+# Project-generated analysis artifacts
+Analisis_H7/outputs/
+ATC_EXTRACTOR/output/
+ATC_EXTRACTOR/rt_validation_differences.csv
+ATC_EXTRACTOR/rt_validation_summary.csv
