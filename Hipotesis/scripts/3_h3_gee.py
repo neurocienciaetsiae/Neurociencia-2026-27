@@ -29,11 +29,14 @@ import statsmodels.formula.api as smf
 # ============================================================
 
 CARPETA = Path(__file__).resolve().parent
-ARCHIVO_DATOS = CARPETA / "datos_combinados.xlsx"
-ARCHIVO_SALIDA = CARPETA / "resultados_H3_GEE.xlsx"
-ARCHIVO_BOXPLOT = CARPETA / "H3_boxplot.png"
-ARCHIVO_CAMBIO = CARPETA / "H3_cambio_participantes.png"
-ARCHIVO_OR = CARPETA / "H3_odds_ratio.png"
+RAIZ = CARPETA.parent
+SALIDAS = RAIZ / "outputs"
+ARCHIVO_DATOS = RAIZ / "datos_combinados.xlsx"
+ARCHIVO_SALIDA = SALIDAS / "resultados_H3_GEE.xlsx"
+ARCHIVO_BOXPLOT = SALIDAS / "H3_boxplot.png"
+ARCHIVO_CAMBIO = SALIDAS / "H3_cambio_participantes.png"
+ARCHIVO_OR = SALIDAS / "H3_odds_ratio.png"
+SALIDAS.mkdir(parents=True, exist_ok=True)
 
 
 # ============================================================

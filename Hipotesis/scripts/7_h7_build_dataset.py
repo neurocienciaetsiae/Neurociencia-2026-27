@@ -19,8 +19,8 @@ Diseno (datos_combinados.xlsx):
 import pandas as pd, numpy as np, os
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-SRC  = os.path.join(HERE, "..", "ATC_EXTRACTOR", "datos_combinados.xlsx")
-OUT  = os.path.join(HERE, "outputs")
+SRC  = os.path.join(HERE, "..", "datos_combinados.xlsx")
+OUT  = os.path.join(HERE, "..", "outputs")
 os.makedirs(OUT, exist_ok=True)
 
 xl = pd.ExcelFile(SRC)

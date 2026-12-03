@@ -13,7 +13,7 @@ import pingouin as pg
 import statsmodels.formula.api as smf
 from scipy import stats
 
-HERE = os.path.dirname(os.path.abspath(__file__)); OUT=os.path.join(HERE,"outputs")
+HERE = os.path.dirname(os.path.abspath(__file__)); OUT=os.path.join(HERE,"..","outputs")
 wide = pd.read_csv(os.path.join(OUT,"h7_dataset_wide.csv"))
 longb= pd.read_csv(os.path.join(OUT,"h7_dataset_long_bloques.csv"))
 def sep(t): print("\n"+"="*78+"\n"+t+"\n"+"="*78)

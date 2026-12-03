@@ -4,11 +4,17 @@ import pandas as pd
 import pingouin as pg
 import seaborn as sns
 import statsmodels.formula.api as smf
+from pathlib import Path
+
+SCRIPT_DIR = Path(__file__).resolve().parent
+ROOT_DIR = SCRIPT_DIR.parent
+OUTPUT_DIR = ROOT_DIR / "outputs"
+OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 
 # ==============================================================================
 # 1. CARGAR DATOS DESDE 'datos_combinados.xlsx'
 # ==============================================================================
-archivo = "datos_combinados.xlsx"
+archivo = ROOT_DIR / "datos_combinados.xlsx"
 df_em = pd.read_excel(archivo, sheet_name="EMOTIONS")
 df_tr = pd.read_excel(archivo, sheet_name="TRIALS")
 
@@ -122,7 +128,7 @@ def extraer_tablas_ols(modelo):
 # ==============================================================================
 # 5. EXPORTAR TODO A EXCEL ('resultados_H6_completos.xlsx')
 # ==============================================================================
-archivo_salida = "resultados_H6_completos.xlsx"
+archivo_salida = OUTPUT_DIR / "resultados_H6_completos.xlsx"
 
 with pd.ExcelWriter(archivo_salida, engine="openpyxl") as writer:
     # Pestaña 1: Datos limpios unidos (128 filas)
@@ -230,7 +236,7 @@ dibujar_perfil_anova(
     (0.05, 0.90), texto_act, (0.04, 0.93, "top"),
 )
 plt.tight_layout()
-plt.savefig("grafico_H6A_juntos.png", dpi=300)
+plt.savefig(OUTPUT_DIR / "grafico_H6A_juntos.png", dpi=300)
 plt.close(fig_h6a)
 
 # 6b. Imagen individual de Valencia
@@ -242,7 +248,7 @@ dibujar_perfil_anova(
     (0.35, 1.12), texto_val, (0.04, 0.14, "bottom"),
 )
 plt.tight_layout()
-plt.savefig("grafico_H6A_Valencia.png", dpi=300)
+plt.savefig(OUTPUT_DIR / "grafico_H6A_Valencia.png", dpi=300)
 plt.close(fig_v)
 
 # 6c. Imagen individual de Activación
@@ -254,7 +260,7 @@ dibujar_perfil_anova(
     (0.05, 0.90), texto_act, (0.04, 0.93, "top"),
 )
 plt.tight_layout()
-plt.savefig("grafico_H6A_Activacion.png", dpi=300)
+plt.savefig(OUTPUT_DIR / "grafico_H6A_Activacion.png", dpi=300)
 plt.close(fig_a)
 
 print("✅ Gráficas H6.A generadas: 'grafico_H6A_juntos.png', 'grafico_H6A_Valencia.png' y 'grafico_H6A_Activacion.png'")
@@ -321,7 +327,7 @@ ax_b.set_ylabel("Confianza Media del Bloque (1–5)", fontsize=11)
 ax_b.legend(frameon=True, fontsize=9.5, loc="upper right")
 
 plt.tight_layout()
-plt.savefig("grafico_H6B.png", dpi=300)
+plt.savefig(OUTPUT_DIR / "grafico_H6B.png", dpi=300)
 plt.close(fig_b)
 
 print("✅ Gráfica H6.B generada: 'grafico_H6B.png'")

@@ -1,10 +1,10 @@
 """Análisis reproducible de H2: cambio de confianza según el error de la automatización.
 
 Ejecutar desde cualquier directorio:
-    python ATC_EXTRACTOR/h2_trust_analysis.py
+    python Hipotesis/scripts/2_h2_trust_analysis.py
 
 Usa el libro consolidado datos_combinados.xlsx y escribe informe, tablas y
-figuras en output/h2_trust_change/.
+figuras en Hipotesis/outputs/h2/.
 """
 
 from __future__ import annotations
@@ -25,8 +25,9 @@ from scipy.stats import rankdata
 
 
 SCRIPT_DIR = Path(__file__).resolve().parent
-DEFAULT_INPUT = SCRIPT_DIR / "datos_combinados.xlsx"
-DEFAULT_OUTPUT = SCRIPT_DIR / "output" / "h2_trust_change"
+ROOT_DIR = SCRIPT_DIR.parent
+DEFAULT_INPUT = ROOT_DIR / "datos_combinados.xlsx"
+DEFAULT_OUTPUT = ROOT_DIR / "outputs" / "h2"
 REQUIRED_COLUMNS = {
     "participant",
     "session",

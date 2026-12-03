@@ -3,7 +3,7 @@
 import pandas as pd, numpy as np, os
 import matplotlib; matplotlib.use("Agg")
 import matplotlib.pyplot as plt
-HERE=os.path.dirname(os.path.abspath(__file__)); OUT=os.path.join(HERE,"outputs")
+HERE=os.path.dirname(os.path.abspath(__file__)); OUT=os.path.join(HERE,"..","outputs")
 longb=pd.read_csv(os.path.join(OUT,"h7_dataset_long_bloques.csv"))
 wide=pd.read_csv(os.path.join(OUT,"h7_dataset_wide.csv"))
 C={"NEUTRAL":"#C44E52","ECOLOGICAL":"#4C72B0"}

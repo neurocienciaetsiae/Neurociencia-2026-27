@@ -6,12 +6,15 @@ Repositorio con tres flujos de trabajo relacionados con el proyecto ATC Trust: u
 
 ```text
 .
+├── Hipotesis/                     Scripts H1-H7, outputs y datos_combinados.xlsx canónico
+│   ├── scripts/                   Scripts de análisis numerados por hipótesis
+│   └── outputs/                   Resultados exportados de las hipótesis
 ├── ATCO_trust_project/            Aplicación multimodal en tiempo real y sus dependencias
 ├── ATC_EXTRACTOR/                 Extracción, validación y exportación de datos de la tarea
 │   ├── raw_csv/                   Exportaciones originales de la tarea
 │   ├── personality_csv/           Respuestas de cuestionarios
 │   ├── scripts/                   Variantes de la tarea Trust ATC
-│   └── output/                    Libros Excel exportados
+│   └── output/                    Libros Excel intermedios del extractor
 ├── Códigos para preprocesado/     Preprocesador de datos de eye tracking en Excel
 ├── docs/references/               Artículos y material de referencia
 └── recordings/                    Sesiones registradas por la aplicación
@@ -41,13 +44,15 @@ python extractor.py
 
 El procesamiento que incorpora cuestionarios está en `process_data_with_personality.py`; la validación está en `validator.py`. Las variantes de la tarea están en `scripts/`.
 
-### Análisis H2: cambio de confianza
+### Análisis de hipótesis (H1-H7)
 
-El análisis de H2 usa el libro consolidado `ATC_EXTRACTOR/datos_combinados.xlsx` y guarda el informe, las tablas y las figuras en `ATC_EXTRACTOR/output/h2_trust_change/`. Con la venv activa, instala las dependencias del análisis y ejecútalo desde la raíz:
+Los análisis usan el libro consolidado `Hipotesis/datos_combinados.xlsx` y guardan resultados en `Hipotesis/outputs/`.
+
+Ejemplo para H2 (con la venv activa):
 
 ```bash
 python -m pip install -r ATC_EXTRACTOR/requirements-analysis.txt
-python ATC_EXTRACTOR/h2_trust_analysis.py
+python Hipotesis/scripts/2_h2_trust_analysis.py
 ```
 
 H2 usa `correct` como resultado principal (`1` correcto, `0` incorrecto); los valores distintos de ambos, incluidos timeouts, se tratan como fallos cuando hay datos de confianza utilizables. También informa por separado el análisis con `automation_error`.

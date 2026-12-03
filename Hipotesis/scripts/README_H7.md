@@ -2,7 +2,7 @@
 
 > **H7:** *La percepción del sujeto sobre la robustez de la automatización se ve empeorada tras los errores.*
 
-Análisis realizado sobre `ATC_EXTRACTOR/datos_combinados.xlsx` (16 participantes, 2 sesiones por participante: **NEUTRAL** y **ECOLÓGICA**).
+Análisis realizado sobre `Hipotesis/datos_combinados.xlsx` (16 participantes, 2 sesiones por participante: **NEUTRAL** y **ECOLÓGICA**).
 
 > **Versión con datos corregidos.** En la versión anterior del Excel combinado, la sesión neutral de P010 y P013–P016 tenía los bloques mal numerados (2, 3, 4, 4, 6 en lugar de 1–5), de modo que `Trust` quedaba sin datos en los bloques 2 y 5 de esos 5 participantes (N = 11 en las comparaciones de `Trust` post-error). Esta versión usa el Excel corregido (bloques 1–5 en los 16 participantes, errores solo en el bloque 4). Los resultados basados en SATI y en el cuestionario final **no cambian**; los de `Trust` sí, y ahora usan N = 16. Los resultados anteriores están en `outputs_antes/`.
 
@@ -105,16 +105,16 @@ N = 32 observaciones (16 participantes × 2 sesiones). Errores estándar robusto
 - **Orden de sesiones fijo:** todos los participantes hicieron primero la neutral y después la ecológica, así que el efecto de sesión también está confundido con el orden y con la práctica.
 - **Varios contrastes sin corregir entre ellos:** solo se aplicó Holm dentro de las comparaciones por pares de la trayectoria PRE/ERROR/POST; un p = .045 con N = 16 debe leerse como indicio.
 
-## 6. Archivos generados (`Analisis_H7/`)
-- `h7_build_dataset.py` — construye los datasets.
-- `h7_analysis.py` — ejecuta los tres análisis.
-- `h7_figures.py` — genera las figuras.
+## 6. Archivos generados (`Hipotesis/`)
+- `scripts/7_h7_build_dataset.py` — construye los datasets.
+- `scripts/7_h7_analysis.py` — ejecuta los tres análisis.
+- `scripts/7_h7_figures.py` — genera las figuras.
 - `outputs/h7_dataset_long_bloques.csv`, `outputs/h7_dataset_wide.csv` — datos.
 - `outputs/A1_medias_cuestionario_final.csv`, `A2a_*.csv`, `A2b_*.csv`, `A2c_*.csv`, `A3_regresiones.txt` — resultados.
 - `outputs/fig1_trayectoria_bloques.png`, `fig2_interaccion_sesion_fase.png`, `fig3_medias_cuestionario_final.png` — figuras.
 
 ### Reproducir
 ```bash
-cd Analisis_H7
-python h7_build_dataset.py && python h7_analysis.py && python h7_figures.py
+cd Hipotesis/scripts
+python 7_h7_build_dataset.py && python 7_h7_analysis.py && python 7_h7_figures.py
 ```

@@ -3,11 +3,17 @@ import numpy as np
 import pandas as pd
 import seaborn as sns
 import statsmodels.formula.api as smf
+from pathlib import Path
+
+SCRIPT_DIR = Path(__file__).resolve().parent
+ROOT_DIR = SCRIPT_DIR.parent
+OUTPUT_DIR = ROOT_DIR / "outputs"
+OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 
 # ==============================================================================
 # 1. CARGAR DATOS Y CONSTRUIR LA TABLA MAESTRA DE 32 FILAS (16 SUJETOS x 2 FASES)
 # ==============================================================================
-archivo = "datos_combinados.xlsx"
+archivo = ROOT_DIR / "datos_combinados.xlsx"
 df_trials = pd.read_excel(archivo, sheet_name="TRIALS")
 df_quest = pd.read_excel(archivo, sheet_name="QUESTIONNAIRES")
 
@@ -85,7 +91,7 @@ def extraer_tablas_ols(modelo):
 # ==============================================================================
 # 3. EXPORTAR EL EXCEL COMPLETO ('resultados_H5_completos.xlsx')
 # ==============================================================================
-archivo_salida = "resultados_H5_completos.xlsx"
+archivo_salida = OUTPUT_DIR / "resultados_H5_completos.xlsx"
 
 with pd.ExcelWriter(archivo_salida, engine="openpyxl") as writer:
     df_h5.to_excel(writer, sheet_name="Datos_32_filas", index=False)
@@ -176,7 +182,7 @@ dibujar_panel_simple(
     "Confianza Media (Bloques II–V)",
 )
 plt.tight_layout()
-plt.savefig("grafico_H5A.png", dpi=300)
+plt.savefig(OUTPUT_DIR / "grafico_H5A.png", dpi=300)
 plt.close(fig_a)
 
 # B) Imagen individual para H5.B
@@ -190,7 +196,7 @@ dibujar_panel_simple(
     es_caida=True,
 )
 plt.tight_layout()
-plt.savefig("grafico_H5B.png", dpi=300)
+plt.savefig(OUTPUT_DIR / "grafico_H5B.png", dpi=300)
 plt.close(fig_b)
 
 print("✅ Imágenes generadas: 'grafico_H5A.png' y 'grafico_H5B.png'")

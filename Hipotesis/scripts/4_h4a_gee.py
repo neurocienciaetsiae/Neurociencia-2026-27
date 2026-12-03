@@ -1,16 +1,16 @@
 """
-H4
+H4A
 
 Hipótesis:
 El participante sigue más la recomendación de la automatización
-en la fase ecológica que en la neutral.
+en la fase neutral que en la ecológica.
 
 Análisis:
 Regresión logística binaria GEE agrupada por participante.
 
 Codificación:
     seguimiento: 1 = sigue; 0 = no sigue o no_response
-    fase_ecologica: 1 = ECOLOGICAL; 0 = NEUTRAL
+    fase_neutral: 1 = NEUTRAL; 0 = ECOLOGICAL
 
 Se excluye el bloque manual: block = 1.
 """
@@ -29,11 +29,14 @@ import statsmodels.formula.api as smf
 # ============================================================
 
 CARPETA = Path(__file__).resolve().parent
-ARCHIVO_DATOS = CARPETA / "datos_combinados.xlsx"
-ARCHIVO_SALIDA = CARPETA / "resultados_H4_GEE.xlsx"
-ARCHIVO_BOXPLOT = CARPETA / "H4_boxplot.png"
-ARCHIVO_CAMBIO = CARPETA / "H4_cambio_participantes.png"
-ARCHIVO_OR = CARPETA / "H4_odds_ratio.png"
+RAIZ = CARPETA.parent
+SALIDAS = RAIZ / "outputs"
+ARCHIVO_DATOS = RAIZ / "datos_combinados.xlsx"
+ARCHIVO_SALIDA = SALIDAS / "resultados_H4A_GEE.xlsx"
+ARCHIVO_BOXPLOT = SALIDAS / "H4A_boxplot.png"
+ARCHIVO_CAMBIO = SALIDAS / "H4A_cambio_participantes.png"
+ARCHIVO_OR = SALIDAS / "H4A_odds_ratio.png"
+SALIDAS.mkdir(parents=True, exist_ok=True)
 
 
 # ============================================================
@@ -89,15 +92,8 @@ if not ARCHIVO_DATOS.exists():
         f"No se encuentra el archivo: {ARCHIVO_DATOS}"
     )
 
-df = pd.read_excel(
-    ARCHIVO_DATOS,
-    engine="openpyxl"
-)
-
-df.columns = [
-    str(columna).strip()
-    for columna in df.columns
-]
+df = pd.read_excel(ARCHIVO_DATOS, engine="openpyxl")
+df.columns = [str(columna).strip() for columna in df.columns]
 
 columnas_necesarias = {
     "participant",
@@ -108,10 +104,7 @@ columnas_necesarias = {
     "answer"
 }
 
-columnas_faltantes = (
-    columnas_necesarias
-    - set(df.columns)
-)
+columnas_faltantes = columnas_necesarias - set(df.columns)
 
 if columnas_faltantes:
     raise KeyError(
@@ -140,10 +133,7 @@ df["phase"] = (
     .str.upper()
 )
 
-df["block"] = pd.to_numeric(
-    df["block"],
-    errors="coerce"
-)
+df["block"] = pd.to_numeric(df["block"], errors="coerce")
 
 df["conflict_limpio"] = (
     df["conflict"]
@@ -169,30 +159,19 @@ df["automation_error_num"] = pd.to_numeric(
 # 5. FASES Y EXCLUSIÓN DEL BLOQUE MANUAL
 # ============================================================
 
-df = df[
-    df["phase"].isin(
-        ["NEUTRAL", "ECOLOGICAL"]
-    )
-].copy()
+df = df[df["phase"].isin(["NEUTRAL", "ECOLOGICAL"])].copy()
 
-# ECOLOGICAL = 1 y NEUTRAL = 0.
-# B positiva y OR > 1 indican más seguimiento en ecológica.
+# NEUTRAL = 1 y ECOLOGICAL = 0.
+# B positiva y OR > 1 indican más seguimiento en neutral.
 
-df["fase_ecologica"] = df["phase"].map({
-    "NEUTRAL": 0,
-    "ECOLOGICAL": 1
+df["fase_neutral"] = df["phase"].map({
+    "NEUTRAL": 1,
+    "ECOLOGICAL": 0
 })
 
 filas_antes_bloque = len(df)
-
-df = df[
-    df["block"] != 1
-].copy()
-
-bloque_1_excluido = (
-    filas_antes_bloque
-    - len(df)
-)
+df = df[df["block"] != 1].copy()
+bloque_1_excluido = filas_antes_bloque - len(df)
 
 if (df["block"] == 1).any():
     raise ValueError(
@@ -201,19 +180,16 @@ if (df["block"] == 1).any():
 
 
 # ============================================================
-# 6. RECONSTRUIR RECOMENDACIÓN Y CREAR SEGUIMIENTO
+# 6. RECONSTRUIR LA RECOMENDACIÓN
 # ============================================================
 
 # Sin conflicto: maintain.
 # Con conflicto: change.
 
-df["accion_correcta"] = (
-    df["conflict_limpio"]
-    .map({
-        "no": "maintain",
-        "yes": "change"
-    })
-)
+df["accion_correcta"] = df["conflict_limpio"].map({
+    "no": "maintain",
+    "yes": "change"
+})
 
 df["recomendacion_automatizacion"] = df.apply(
     obtener_recomendacion,
@@ -235,7 +211,7 @@ columnas_salida = [
     "participant",
     "session",
     "phase",
-    "fase_ecologica",
+    "fase_neutral",
     "block",
     "trial",
     "conflict",
@@ -247,60 +223,40 @@ columnas_salida = [
 ]
 
 columnas_salida = [
-    columna
-    for columna in columnas_salida
+    columna for columna in columnas_salida
     if columna in df.columns
 ]
 
-datos = (
-    df[columnas_salida]
-    .dropna(
-        subset=[
-            "participant",
-            "phase",
-            "fase_ecologica",
-            "block",
-            "recomendacion_automatizacion",
-            "seguimiento"
-        ]
-    )
-    .copy()
-)
+datos = df[columnas_salida].dropna(
+    subset=[
+        "participant",
+        "phase",
+        "fase_neutral",
+        "block",
+        "recomendacion_automatizacion",
+        "seguimiento"
+    ]
+).copy()
 
-datos["fase_ecologica"] = (
-    datos["fase_ecologica"]
-    .astype(int)
-)
-
-datos["seguimiento"] = (
-    datos["seguimiento"]
-    .astype(int)
-)
+datos["fase_neutral"] = datos["fase_neutral"].astype(int)
+datos["seguimiento"] = datos["seguimiento"].astype(int)
 
 datos = datos[
-    datos["fase_ecologica"].isin([0, 1])
+    datos["fase_neutral"].isin([0, 1])
     & datos["seguimiento"].isin([0, 1])
 ].copy()
 
 if datos.empty:
-    raise ValueError(
-        "No quedan ensayos válidos para H4."
-    )
+    raise ValueError("No quedan ensayos válidos para H4A.")
 
 if datos["participant"].nunique() < 2:
-    raise ValueError(
-        "Se necesitan al menos dos participantes."
-    )
+    raise ValueError("Se necesitan al menos dos participantes.")
 
 if datos["phase"].nunique() != 2:
-    raise ValueError(
-        "Deben aparecer NEUTRAL y ECOLOGICAL."
-    )
+    raise ValueError("Deben aparecer NEUTRAL y ECOLOGICAL.")
 
 if datos["seguimiento"].nunique() != 2:
-    raise ValueError(
-        "Seguimiento debe contener 0 y 1."
-    )
+    raise ValueError("Seguimiento debe contener 0 y 1.")
 
 
 # ============================================================
@@ -343,9 +299,7 @@ tabla_porcentajes = (
 )
 
 clusters = (
-    datos.groupby(
-        ["participant", "phase"]
-    )
+    datos.groupby(["participant", "phase"])
     .size()
     .unstack(fill_value=0)
 )
@@ -362,7 +316,7 @@ resumen_cluster = (
 # ============================================================
 
 modelo = smf.gee(
-    formula="seguimiento ~ fase_ecologica",
+    formula="seguimiento ~ fase_neutral",
     groups="participant",
     data=datos,
     family=sm.families.Binomial(),
@@ -382,9 +336,7 @@ tabla_resultados = pd.DataFrame({
     "IC95 superior OR": np.exp(intervalos[1])
 })
 
-efecto = tabla_resultados.loc[
-    "fase_ecologica"
-]
+efecto = tabla_resultados.loc["fase_neutral"]
 
 
 # ============================================================
@@ -407,10 +359,7 @@ porcentaje_ecologica = (
     * 100
 )
 
-diferencia = (
-    porcentaje_ecologica
-    - porcentaje_neutral
-)
+diferencia = porcentaje_neutral - porcentaje_ecologica
 
 if (
     efecto["p"] < 0.05
@@ -419,7 +368,7 @@ if (
 ):
     interpretacion = (
         "El seguimiento fue significativamente mayor "
-        "en la fase ecológica. H4 queda respaldada."
+        "en la fase neutral. H4A queda respaldada."
     )
 
 elif (
@@ -428,27 +377,26 @@ elif (
     and efecto["IC95 superior OR"] < 1
 ):
     interpretacion = (
-        "La diferencia fue significativa, pero en "
-        "dirección contraria a H4. "
-        "H4 no queda respaldada."
+        "La diferencia fue significativa, pero en dirección "
+        "contraria a H4A. H4A no queda respaldada."
     )
 
-elif porcentaje_ecologica > porcentaje_neutral:
+elif porcentaje_neutral > porcentaje_ecologica:
     interpretacion = (
-        "El seguimiento fue mayor en la fase ecológica, "
+        "El seguimiento fue mayor en la fase neutral, "
         "pero la diferencia no fue estadísticamente "
-        "significativa. H4 no queda respaldada."
+        "significativa. H4A no queda respaldada."
     )
 
 else:
     interpretacion = (
-        "El seguimiento no fue mayor en la fase ecológica "
+        "El seguimiento no fue mayor en la fase neutral "
         "y la diferencia no fue estadísticamente "
-        "significativa. H4 no queda respaldada."
+        "significativa. H4A no queda respaldada."
     )
 
 texto_resultado = (
-    "H4. El seguimiento fue del "
+    "H4A. El seguimiento fue del "
     f"{numero(porcentaje_neutral, 2)} % en neutral y del "
     f"{numero(porcentaje_ecologica, 2)} % en ecológica. "
     f"B={numero(efecto['B'])}; "
@@ -468,18 +416,11 @@ texto_resultado = (
 # ============================================================
 
 seguimiento_participantes = (
-    datos.groupby(
-        ["participant", "phase"]
-    )["seguimiento"]
+    datos.groupby(["participant", "phase"])["seguimiento"]
     .mean()
     .mul(100)
     .unstack()
-    .dropna(
-        subset=[
-            "NEUTRAL",
-            "ECOLOGICAL"
-        ]
-    )
+    .dropna(subset=["NEUTRAL", "ECOLOGICAL"])
 )
 
 if seguimiento_participantes.empty:
@@ -487,35 +428,19 @@ if seguimiento_participantes.empty:
         "No hay participantes con datos en ambas fases."
     )
 
-neutral = (
-    seguimiento_participantes[
-        "NEUTRAL"
-    ]
-    .to_numpy()
-)
-
-ecologica = (
-    seguimiento_participantes[
-        "ECOLOGICAL"
-    ]
-    .to_numpy()
-)
+ecologica = seguimiento_participantes["ECOLOGICAL"].to_numpy()
+neutral = seguimiento_participantes["NEUTRAL"].to_numpy()
 
 
 # ============================================================
 # 12. CAJA Y BIGOTES
 # ============================================================
 
-fig, ax = plt.subplots(
-    figsize=(7, 5)
-)
+fig, ax = plt.subplots(figsize=(7, 5))
 
 boxplot = ax.boxplot(
-    [neutral, ecologica],
-    tick_labels=[
-        "Neutral",
-        "Ecológica"
-    ],
+    [ecologica, neutral],
+    tick_labels=["Ecológica", "Neutral"],
     patch_artist=True,
     showmeans=True,
     meanprops={
@@ -531,24 +456,19 @@ boxplot = ax.boxplot(
 
 for caja, color in zip(
     boxplot["boxes"],
-    ["#F58518", "#4C78A8"]
+    ["#4C78A8", "#F58518"]
 ):
     caja.set_facecolor(color)
     caja.set_alpha(0.65)
 
-generador = np.random.default_rng(42)
+rng = np.random.default_rng(42)
 
 for posicion, valores in enumerate(
-    [neutral, ecologica],
+    [ecologica, neutral],
     start=1
 ):
     ax.scatter(
-        posicion
-        + generador.normal(
-            0,
-            0.035,
-            len(valores)
-        ),
+        posicion + rng.normal(0, 0.035, len(valores)),
         valores,
         color="black",
         alpha=0.65,
@@ -559,23 +479,12 @@ ax.set(
     ylim=(0, 105),
     xlabel="Fase experimental",
     ylabel="Seguimiento de la recomendación (%)",
-    title="H4. Seguimiento por participante"
+    title="H4A. Seguimiento por participante"
 )
 
-ax.grid(
-    axis="y",
-    linestyle="--",
-    alpha=0.35
-)
-
+ax.grid(axis="y", linestyle="--", alpha=0.35)
 fig.tight_layout()
-
-fig.savefig(
-    ARCHIVO_BOXPLOT,
-    dpi=300,
-    bbox_inches="tight"
-)
-
+fig.savefig(ARCHIVO_BOXPLOT, dpi=300, bbox_inches="tight")
 plt.close(fig)
 
 
@@ -583,27 +492,19 @@ plt.close(fig)
 # 13. CAMBIO POR PARTICIPANTE
 # ============================================================
 
-fig, ax = plt.subplots(
-    figsize=(7, 5)
-)
+fig, ax = plt.subplots(figsize=(7, 5))
 
 for _, fila in seguimiento_participantes.iterrows():
     ax.plot(
         [0, 1],
-        [
-            fila["NEUTRAL"],
-            fila["ECOLOGICAL"]
-        ],
+        [fila["ECOLOGICAL"], fila["NEUTRAL"]],
         marker="o",
         alpha=0.5
     )
 
 ax.plot(
     [0, 1],
-    [
-        neutral.mean(),
-        ecologica.mean()
-    ],
+    [ecologica.mean(), neutral.mean()],
     marker="o",
     color="black",
     linewidth=3,
@@ -612,32 +513,17 @@ ax.plot(
 
 ax.set(
     xticks=[0, 1],
-    xticklabels=[
-        "Neutral",
-        "Ecológica"
-    ],
+    xticklabels=["Ecológica", "Neutral"],
     ylim=(0, 105),
     xlabel="Fase experimental",
     ylabel="Seguimiento de la recomendación (%)",
-    title="H4. Cambio por participante"
+    title="H4A. Cambio por participante"
 )
 
-ax.grid(
-    axis="y",
-    linestyle="--",
-    alpha=0.35
-)
-
+ax.grid(axis="y", linestyle="--", alpha=0.35)
 ax.legend()
-
 fig.tight_layout()
-
-fig.savefig(
-    ARCHIVO_CAMBIO,
-    dpi=300,
-    bbox_inches="tight"
-)
-
+fig.savefig(ARCHIVO_CAMBIO, dpi=300, bbox_inches="tight")
 plt.close(fig)
 
 
@@ -645,13 +531,11 @@ plt.close(fig)
 # 14. ODDS RATIO
 # ============================================================
 
-or_h4 = efecto["OR"]
+or_h4a = efecto["OR"]
 ic_inferior = efecto["IC95 inferior OR"]
 ic_superior = efecto["IC95 superior OR"]
 
-fig, ax = plt.subplots(
-    figsize=(7, 3)
-)
+fig, ax = plt.subplots(figsize=(7, 3))
 
 ax.axvline(
     1,
@@ -661,11 +545,11 @@ ax.axvline(
 )
 
 ax.errorbar(
-    or_h4,
+    or_h4a,
     0,
     xerr=[
-        [or_h4 - ic_inferior],
-        [ic_superior - or_h4]
+        [or_h4a - ic_inferior],
+        [ic_superior - or_h4a]
     ],
     fmt="o",
     capsize=7
@@ -675,47 +559,26 @@ ax.set_xscale("log")
 
 ax.set(
     yticks=[0],
-    yticklabels=[
-        "Ecológica frente a neutral"
-    ],
+    yticklabels=["Neutral frente a ecológica"],
     xlabel="Odds ratio e IC 95 %",
-    title="H4. Efecto de la fase"
+    title="H4A. Efecto de la fase"
 )
 
 ax.legend()
-
 fig.tight_layout()
-
-fig.savefig(
-    ARCHIVO_OR,
-    dpi=300,
-    bbox_inches="tight"
-)
-
+fig.savefig(ARCHIVO_OR, dpi=300, bbox_inches="tight")
 plt.close(fig)
 
 
 # ============================================================
-# 15. MOSTRAR RESULTADOS
+# 15. MOSTRAR LOS RESULTADOS
 # ============================================================
 
-print("\nH4. SEGUIMIENTO SEGÚN LA FASE")
+print("\nH4A. SEGUIMIENTO SEGÚN LA FASE")
 print("Filas iniciales:", filas_iniciales)
-
-print(
-    "Ensayos del bloque 1 excluidos:",
-    bloque_1_excluido
-)
-
-print(
-    "Ensayos analizados:",
-    len(datos)
-)
-
-print(
-    "Participantes:",
-    datos["participant"].nunique()
-)
+print("Ensayos del bloque 1 excluidos:", bloque_1_excluido)
+print("Ensayos analizados:", len(datos))
+print("Participantes:", datos["participant"].nunique())
 
 print("\nFrecuencias:")
 print(tabla_frecuencias)
@@ -731,7 +594,7 @@ print(texto_resultado)
 
 
 # ============================================================
-# 16. GUARDAR RESULTADOS
+# 16. GUARDAR LOS RESULTADOS
 # ============================================================
 
 resumen = pd.DataFrame({
@@ -756,12 +619,8 @@ resumen = pd.DataFrame({
 })
 
 resultado_redactado = pd.DataFrame({
-    "Resultado": [
-        texto_resultado
-    ],
-    "Interpretación": [
-        interpretacion
-    ]
+    "Resultado": [texto_resultado],
+    "Interpretación": [interpretacion]
 })
 
 try:
@@ -772,7 +631,7 @@ try:
 
         datos.to_excel(
             writer,
-            sheet_name="Datos H4",
+            sheet_name="Datos H4A",
             index=False
         )
 
@@ -815,7 +674,7 @@ try:
 
 except PermissionError as error:
     raise PermissionError(
-        "Cierra resultados_H4_GEE.xlsx "
+        "Cierra resultados_H4A_GEE.xlsx "
         "y vuelve a ejecutar el programa."
     ) from error
 

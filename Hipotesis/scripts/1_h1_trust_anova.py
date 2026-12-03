@@ -8,9 +8,11 @@ import pandas as pd
 from scipy.stats import ttest_rel
 
 
-DEFAULT_INPUT_FILE = Path("datos_combinados.xlsx")
-DEFAULT_INPUT_DIR = Path("output")
-DEFAULT_OUTPUT_DIR = Path("output")
+SCRIPT_DIR = Path(__file__).resolve().parent
+PROJECT_DIR = SCRIPT_DIR.parent
+DEFAULT_INPUT_FILE = PROJECT_DIR / "datos_combinados.xlsx"
+DEFAULT_INPUT_DIR = PROJECT_DIR / "outputs"
+DEFAULT_OUTPUT_DIR = PROJECT_DIR / "outputs" / "h1"
 BLOCKS_H1 = [2, 3, 4, 5]
 PHASES_H1 = ["NEUTRAL", "ECOLOGICAL"]
 RESULTS_XLSX_NAME = "h1_trust_results.xlsx"
